@@ -2,7 +2,8 @@ name: 國際台股聯動日報
 
 on:
   schedule:
-    # 台北時間週一至週五 05:13（UTC 前一天 21:13）。GitHub 排程常延遲，提早排以確保開盤前送達
+    # 備援用。主要由 Claude 排程任務在台北時間平日 06:13 以 workflow_dispatch 準時觸發；
+    # GitHub 排程常延遲數小時，若當天已有成功（或進行中）的執行，guard 會讓 report 跳過，避免重複推送
     - cron: '13 21 * * 0-4'
   workflow_dispatch:
 
@@ -11,7 +12,28 @@ permissions:
   actions: write
 
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          since=$(date -u -d "$(TZ=Asia/Taipei date +%F) 00:00 +0800" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/daily.yml/runs" \
+                -f created=">=$since" -f per_page=50 \
+                --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }}) | select(.conclusion == \"success\" or .status != \"completed\")] | length")
+          echo "今天（台北）已有 $n 次成功或進行中的執行"
+          if [ "$n" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+
   report:
+    needs: guard
+    if: needs.guard.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
