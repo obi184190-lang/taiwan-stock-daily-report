@@ -37,9 +37,14 @@ jobs:
 
   keepalive:
     # 防止 60 天無 commit 被 GitHub 自動停用排程
+    # 原本用的 gautamkrishnar/keepalive-workflow 已被 GitHub 封鎖（Repository access blocked），
+    # 改成直接呼叫 GitHub API 重新啟用本工作流程，效果相同，不依賴第三方 action
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
       actions: write
     steps:
-      - uses: gautamkrishnar/keepalive-workflow@v2
+      - name: Re-enable workflow to reset inactivity timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily.yml/enable"
