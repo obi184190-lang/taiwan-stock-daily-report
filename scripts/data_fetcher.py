@@ -83,6 +83,12 @@ def _history(ticker, period, interval='1d'):
     """抓歷史資料，失敗回 None"""
     try:
         hist = yf.Ticker(ticker).history(period=period, interval=interval)
+        if hist is not None and not hist.empty:
+            # 非交易時段 yfinance 偶爾會多回一筆收盤價為 NaN 的列，會讓價格與漲跌變成 nan，先丟掉
+            dropped = int(hist['Close'].isna().sum())
+            hist = hist.dropna(subset=['Close'])
+            if dropped:
+                logger.warning(f"  {ticker}: 略過 {dropped} 筆收盤價為空的資料")
         if hist is None or hist.empty:
             logger.warning(f"  {ticker}: 無歷史資料")
             return None
