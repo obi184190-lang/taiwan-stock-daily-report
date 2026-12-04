@@ -12,6 +12,8 @@ import re
 from datetime import datetime, timezone, timedelta
 from anthropic import Anthropic
 
+from supabase_publisher import publish_macro_report
+
 # 設置日誌
 logging.basicConfig(
     level=logging.INFO,
@@ -261,6 +263,9 @@ class MarketAnalyzer:
             logger.error("❌ 報告保存失敗")
             return False
         
+        # 完整（未截斷）Markdown 寫入 Supabase daily_macro_reports；失敗不影響後續推播
+        publish_macro_report(self.analysis_report, session_type='morning')
+
         logger.info("✅ 市場分析完成")
         return True
 
