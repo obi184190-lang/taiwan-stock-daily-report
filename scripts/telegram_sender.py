@@ -142,7 +142,15 @@ class TelegramSender:
             messages = [header]
             current_message = ""
             
+            lines = []
             for line in formatted_text.split('\n'):
+                # 單行超過上限時先硬切，避免整則被 Telegram 拒收
+                while len(line) > max_length:
+                    lines.append(line[:max_length])
+                    line = line[max_length:]
+                lines.append(line)
+
+            for line in lines:
                 if len(current_message) + len(line) + 1 > max_length:
                     if current_message:
                         messages.append(current_message)

@@ -164,9 +164,10 @@ class MarketAnalyzer:
 1. 語氣專業、嚴謹、信任感強
 2. 數據支撐：引用具體的價格、百分比、指數
 3. 邏輯清晰：從國際→台股→類股逐層分析
-4. 篇幅適中：2000-3000 字，便於朗讀
+4. 篇幅：全文控制在 2000-2800 字，寧可精簡也要把「技術面與後市展望」「核心投資機會與風險」兩段完整寫完，不可中途結束
 5. 中文表達：用繁體中文，避免過於複雜的用語
 6. 格式：使用 markdown 格式，便於後續轉換為語音
+7. 成交量：一律直接引用數據中的 volume_display / volume_ma20_display 文字（例如「1,012 萬張」），不要自行換算單位，也不要寫成「10,118 張（以萬張計）」這類說法
 
 請生成完整的分析報告。"""
         
@@ -181,7 +182,8 @@ class MarketAnalyzer:
             
             message = self.client.messages.create(
                 model="claude-sonnet-4-6",
-                max_tokens=4000,
+                # 繁中約 1.3-1.5 token/字，3000 字左右的報告會超過 4000 token 被截斷；留足餘裕
+                max_tokens=8000,
                 messages=[
                     {
                         "role": "user",
@@ -191,6 +193,15 @@ class MarketAnalyzer:
             )
             
             self.analysis_report = message.content[0].text
+            logger.info(f"stop_reason={message.stop_reason} output_tokens={message.usage.output_tokens} "
+                        f"字數={len(self.analysis_report)}")
+            if message.stop_reason == 'max_tokens':
+                # 仍被截斷時，退回最後一個完整段落，並在文末標註，避免停在半句話
+                cut = self.analysis_report.rfind('\n\n')
+                if cut > len(self.analysis_report) * 0.6:
+                    self.analysis_report = self.analysis_report[:cut]
+                self.analysis_report += '\n\n（本報告因長度上限未完整產出，以上為完整段落）'
+                logger.warning("⚠️ 報告達 max_tokens 上限被截斷，已退回最後完整段落")
 
             self.analysis_report = aggressive_clean_us_market_analysis(self.analysis_report)
             logger.info("✅ 冗餘內容已清理")

@@ -26,6 +26,19 @@ TW_TZ = timezone(timedelta(hours=8))
 SHARES_PER_LOT = 1000          # 台股 1 張 = 1000 股
 HTTP_TIMEOUT = 15
 
+
+def format_lots(lots):
+    """把「張」格式化成一般閱讀習慣：1 萬張以下寫張，1,000 萬張以上取整數萬張，其餘取一位小數萬張。
+    例：8,500 → '8,500 張'；32,000 → '3.2 萬張'；10,118,000 → '1,012 萬張'"""
+    if lots is None:
+        return None
+    if lots < 10_000:
+        return f"{lots:,} 張"
+    wan = lots / 10_000
+    if wan >= 1_000:
+        return f"{wan:,.0f} 萬張"
+    return f"{wan:,.1f} 萬張"
+
 os.makedirs('logs', exist_ok=True)
 os.makedirs('data', exist_ok=True)
 
@@ -308,6 +321,7 @@ class MarketDataFetcher:
                 'trade_date': twse['date'],
                 'turnover_billion_twd': twse['turnover_billion_twd'],
                 'volume_lots': twse['volume_lots'],
+                'volume_display': format_lots(twse['volume_lots']),
                 'data_source': twse['source'],
                 **mas,
             }
@@ -327,6 +341,8 @@ class MarketDataFetcher:
                     'turnover_billion_twd': None,
                     'volume_lots': int(quote['raw_volume'] // SHARES_PER_LOT)
                                    if quote['raw_volume'] else None,
+                    'volume_display': format_lots(int(quote['raw_volume'] // SHARES_PER_LOT))
+                                      if quote['raw_volume'] else None,
                     'data_source': 'yfinance_fallback',
                     **_moving_averages(hist),
                 }
@@ -357,7 +373,9 @@ class MarketDataFetcher:
                 'trade_date': quote['date'],
                 'prev_trade_date': quote['prev_date'],
                 'volume_lots': volume_lots,
+                'volume_display': format_lots(volume_lots),
                 'volume_ma20_lots': vol_ma20_lots,
+                'volume_ma20_display': format_lots(vol_ma20_lots),
                 'volume_ratio': volume_ratio,     # 量比：今日量 / 20日均量
                 **_moving_averages(hist),
             }
